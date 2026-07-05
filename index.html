@@ -1,0 +1,1517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Type Speed Arcade</title>
+<style>
+/* =========================================================
+   SECTION: ROOT / RESET
+   ========================================================= */
+:root{
+  --bg0:#05060d; --bg1:#0a0e1a; --bg2:#131829;
+  --cyan:#00f0ff; --magenta:#ff2fd0; --yellow:#f7ff00;
+  --green:#39ff88; --red:#ff3355; --purple:#b06bff;
+  --dim:#5a6280; --text:#d8e0ff;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;height:100%;overflow:hidden;background:var(--bg0);
+  font-family:'Courier New',Consolas,monospace;color:var(--text);}
+button{font-family:inherit;cursor:pointer;}
+::selection{background:var(--magenta);color:#000;}
+
+#app{position:fixed;inset:0;background:
+  radial-gradient(ellipse at 50% -10%, #1a2140 0%, var(--bg1) 45%, var(--bg0) 100%);
+  overflow:hidden;}
+
+/* scanline / grid ambience */
+#app::before{content:'';position:absolute;inset:0;pointer-events:none;z-index:0;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(255,255,255,0.025) 0px, rgba(255,255,255,0.025) 1px, transparent 1px, transparent 3px),
+    linear-gradient(rgba(0,240,255,0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,240,255,0.04) 1px, transparent 1px);
+  background-size:auto, 40px 40px, 40px 40px;}
+
+/* =========================================================
+   SECTION: SCREENS
+   ========================================================= */
+.screen{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;
+  justify-content:center;z-index:1;padding:24px;text-align:center;}
+.screen.active{display:flex;}
+
+.glow-cyan{color:var(--cyan);text-shadow:0 0 10px var(--cyan),0 0 24px rgba(0,240,255,.5);}
+.glow-magenta{color:var(--magenta);text-shadow:0 0 10px var(--magenta),0 0 24px rgba(255,47,208,.5);}
+.glow-yellow{color:var(--yellow);text-shadow:0 0 10px var(--yellow),0 0 24px rgba(247,255,0,.5);}
+
+h1.title{font-size:clamp(36px,7vw,72px);letter-spacing:4px;margin:0 0 6px;
+  animation:title-pulse 3s ease-in-out infinite;}
+@keyframes title-pulse{0%,100%{filter:brightness(1);}50%{filter:brightness(1.35);}}
+p.subtitle{color:var(--dim);letter-spacing:2px;margin:0 0 30px;font-size:clamp(12px,1.6vw,15px);}
+
+.btn{background:linear-gradient(180deg,#131829,#0a0e1a);border:1px solid var(--cyan);
+  color:var(--cyan);padding:14px 34px;font-size:16px;border-radius:8px;letter-spacing:2px;
+  margin:8px;box-shadow:0 0 10px rgba(0,240,255,.25) inset,0 0 14px rgba(0,240,255,.15);
+  transition:transform .12s, box-shadow .12s;}
+.btn:hover{transform:translateY(-2px);box-shadow:0 0 18px rgba(0,240,255,.55) inset,0 0 22px rgba(0,240,255,.4);}
+.btn:active{transform:translateY(0);}
+.btn.magenta{border-color:var(--magenta);color:var(--magenta);
+  box-shadow:0 0 10px rgba(255,47,208,.25) inset,0 0 14px rgba(255,47,208,.15);}
+.btn.magenta:hover{box-shadow:0 0 18px rgba(255,47,208,.55) inset,0 0 22px rgba(255,47,208,.4);}
+.btn.ghost{border-color:var(--dim);color:var(--text);opacity:.8;}
+.btn.small{padding:8px 18px;font-size:13px;}
+
+.row{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;align-items:center;}
+.stat-line{color:var(--dim);font-size:14px;margin-top:18px;letter-spacing:1px;}
+.stat-line b{color:var(--yellow);}
+
+label.mute-toggle{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:13px;margin-top:14px;
+  letter-spacing:1px;user-select:none;cursor:pointer;}
+
+/* mode select cards */
+.mode-cards{display:flex;gap:26px;flex-wrap:wrap;justify-content:center;margin:20px 0;}
+.mode-card{width:250px;background:rgba(19,24,41,.7);border:1px solid rgba(0,240,255,.35);
+  border-radius:14px;padding:26px 18px;cursor:pointer;transition:transform .15s, box-shadow .15s, border-color .15s;}
+.mode-card:hover{transform:translateY(-4px);border-color:var(--cyan);box-shadow:0 0 24px rgba(0,240,255,.35);}
+.mode-card.paragraph:hover{border-color:var(--magenta);box-shadow:0 0 24px rgba(255,47,208,.35);}
+.mode-card .icon{font-size:42px;margin-bottom:10px;}
+.mode-card h3{margin:0 0 8px;letter-spacing:2px;}
+.mode-card p{color:var(--dim);font-size:13px;margin:0 0 12px;line-height:1.5;}
+.mode-card .best{font-size:12px;color:var(--yellow);}
+
+/* difficulty selector */
+.diff-row{display:flex;align-items:center;gap:10px;margin-bottom:6px;}
+.diff-label{color:var(--dim);font-size:12px;letter-spacing:2px;margin-right:4px;}
+.diff-btn{background:rgba(19,24,41,.7);border:1px solid rgba(255,255,255,.2);color:var(--dim);
+  padding:8px 20px;border-radius:20px;font-size:12px;letter-spacing:2px;transition:all .15s;}
+.diff-btn:hover{border-color:var(--cyan);color:var(--cyan);}
+.diff-btn.active[data-diff="easy"]{background:rgba(57,255,136,.15);border-color:var(--green);color:var(--green);
+  box-shadow:0 0 12px rgba(57,255,136,.4);}
+.diff-btn.active[data-diff="normal"]{background:rgba(0,240,255,.15);border-color:var(--cyan);color:var(--cyan);
+  box-shadow:0 0 12px rgba(0,240,255,.4);}
+.diff-btn.active[data-diff="hard"]{background:rgba(255,51,85,.15);border-color:var(--red);color:var(--red);
+  box-shadow:0 0 12px rgba(255,51,85,.4);}
+.diff-desc{color:var(--dim);font-size:12px;margin:0 0 16px;min-height:16px;letter-spacing:.5px;}
+
+/* countdown */
+#countdown-number{font-size:clamp(80px,18vw,180px);font-weight:bold;color:var(--yellow);
+  text-shadow:0 0 30px var(--yellow);animation:countdown-pop .5s ease;}
+@keyframes countdown-pop{0%{transform:scale(0.4);opacity:0;}60%{transform:scale(1.15);opacity:1;}100%{transform:scale(1);}}
+
+/* =========================================================
+   SECTION: PLAYING SCREEN / HUD
+   ========================================================= */
+#screen-playing{padding:0;justify-content:flex-start;}
+#hud{position:relative;z-index:3;width:100%;display:flex;align-items:center;justify-content:space-between;
+  gap:18px;padding:10px 22px;background:rgba(5,6,13,.75);border-bottom:1px solid rgba(0,240,255,.25);
+  font-size:13px;letter-spacing:1px;flex-wrap:wrap;}
+.hud-group{display:flex;align-items:center;gap:8px;}
+.hud-label{color:var(--dim);}
+.hud-value{color:var(--cyan);font-weight:bold;min-width:2.5em;display:inline-block;}
+.bar-track{width:110px;height:10px;border-radius:5px;background:rgba(255,255,255,.08);overflow:hidden;
+  border:1px solid rgba(255,255,255,.15);}
+.bar-fill{height:100%;width:0%;transition:width .15s linear;}
+#hud-xp-fill{background:linear-gradient(90deg,var(--purple),var(--magenta));}
+#hud-health-fill{background:linear-gradient(90deg,var(--green),var(--yellow));}
+#hud-combo-fill{background:linear-gradient(90deg,var(--cyan),var(--yellow));width:0%;}
+#hud-combo-num.pulse{animation:combo-pulse .25s ease;}
+@keyframes combo-pulse{0%{transform:scale(1.6);}100%{transform:scale(1);}}
+#hud-streak{color:var(--yellow);}
+
+#playfield{position:relative;flex:1;width:100%;overflow:hidden;}
+#danger-zone{position:absolute;left:0;right:0;bottom:0;height:14%;
+  background:linear-gradient(180deg, rgba(255,51,85,0) 0%, rgba(255,51,85,.18) 100%);
+  border-top:1px dashed rgba(255,51,85,.4);pointer-events:none;}
+
+.falling-word{position:absolute;padding:5px 12px;background:rgba(19,24,41,.9);
+  border:1px solid var(--cyan);border-radius:7px;font-size:clamp(14px,2.1vw,20px);
+  white-space:nowrap;box-shadow:0 0 10px rgba(0,240,255,.35);transform:translateX(-50%);}
+.falling-word .matched{color:var(--green);text-shadow:0 0 6px var(--green);}
+.falling-word .pending{color:#cfd8ff;}
+.falling-word.miss-flash{border-color:var(--red);box-shadow:0 0 14px rgba(255,51,85,.6);}
+
+.particle{position:absolute;width:6px;height:6px;border-radius:50%;pointer-events:none;
+  animation:particle-burst .6s ease-out forwards;z-index:5;}
+@keyframes particle-burst{to{transform:translate(var(--dx),var(--dy)) rotate(var(--rot));opacity:0;}}
+
+.shake-sm{animation:shake-sm .2s;}
+.shake-lg{animation:shake-lg .35s;}
+@keyframes shake-sm{10%,90%{transform:translateX(-2px);}20%,80%{transform:translateX(3px);}
+  30%,50%,70%{transform:translateX(-4px);}40%,60%{transform:translateX(4px);}}
+@keyframes shake-lg{10%,90%{transform:translateX(-5px);}20%,80%{transform:translateX(7px);}
+  30%,50%,70%{transform:translateX(-9px);}40%,60%{transform:translateX(9px);}}
+
+/* boss overlay */
+#boss-overlay{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;
+  justify-content:flex-start;padding-top:26px;z-index:4;background:rgba(5,6,13,.55);}
+#boss-overlay.active{display:flex;}
+#boss-sprite{width:120px;height:120px;position:relative;margin-bottom:10px;}
+#boss-sprite .core{position:absolute;inset:20px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%, var(--magenta), #3a0030 70%);
+  box-shadow:0 0 30px var(--magenta),0 0 60px rgba(255,47,208,.5);}
+#boss-sprite .ring{position:absolute;inset:0;border:3px solid var(--cyan);border-radius:50%;
+  border-top-color:transparent;border-bottom-color:transparent;animation:ring-spin 3s linear infinite;
+  box-shadow:0 0 14px var(--cyan);}
+#boss-sprite .ring2{position:absolute;inset:8px;border:2px dashed var(--yellow);border-radius:50%;
+  animation:ring-spin 4s linear infinite reverse;opacity:.7;}
+@keyframes ring-spin{to{transform:rotate(360deg);}}
+#boss-sprite.shatter{animation:boss-shatter .5s ease forwards;}
+@keyframes boss-shatter{to{transform:scale(1.8) rotate(25deg);opacity:0;}}
+#boss-name{letter-spacing:3px;font-size:15px;color:var(--magenta);margin-bottom:6px;text-shadow:0 0 10px var(--magenta);}
+#boss-health-track{width:min(80vw,420px);height:16px;border-radius:8px;background:rgba(255,255,255,.08);
+  border:1px solid rgba(255,47,208,.5);overflow:hidden;margin-bottom:8px;}
+#boss-health-fill{height:100%;width:100%;background:linear-gradient(90deg,var(--magenta),var(--red));
+  transition:width .2s ease;}
+#boss-timer-track{width:min(60vw,300px);height:6px;border-radius:3px;background:rgba(255,255,255,.08);
+  overflow:hidden;margin-bottom:18px;}
+#boss-timer-fill{height:100%;width:100%;background:var(--yellow);transition:width .1s linear;}
+#boss-word{font-size:clamp(22px,4.5vw,40px);padding:10px 24px;background:rgba(19,24,41,.9);
+  border:2px solid var(--magenta);border-radius:10px;box-shadow:0 0 22px rgba(255,47,208,.4);}
+#boss-word .matched{color:var(--green);text-shadow:0 0 8px var(--green);}
+#boss-word .pending{color:#f0e8ff;}
+#boss-banner{position:absolute;top:40%;font-size:clamp(28px,6vw,56px);letter-spacing:6px;
+  color:var(--yellow);text-shadow:0 0 24px var(--yellow);display:none;}
+#boss-banner.show{display:block;animation:title-pulse .5s ease 2;}
+
+/* paragraph mode: synthwave race scene */
+#paragraph-wrap{display:none;flex:1;width:100%;flex-direction:column;align-items:stretch;}
+#paragraph-wrap.active{display:flex;}
+
+#race-scene{position:relative;flex:1;width:100%;overflow:hidden;background:#0a0316;}
+#race-sky{position:absolute;left:0;right:0;top:0;height:58%;overflow:hidden;
+  background:linear-gradient(180deg,#170826 0%,#3a1250 30%,#8a2a6b 55%,#e0563f 78%,#ffb32b 100%);}
+#race-stars{position:absolute;inset:0;
+  background-image:
+    radial-gradient(1.5px 1.5px at 10% 15%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 25% 8%, #fff, transparent),
+    radial-gradient(1px 1px at 40% 20%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 60% 10%, #fff, transparent),
+    radial-gradient(1px 1px at 75% 22%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 90% 6%, #fff, transparent),
+    radial-gradient(1px 1px at 15% 30%, #fff, transparent),
+    radial-gradient(1px 1px at 85% 32%, #fff, transparent);
+  opacity:.8;}
+#race-sun{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);width:180px;height:180px;
+  border-radius:50%;background:radial-gradient(circle at 35% 30%, #fff6cf, #ffcf4d 40%, #ff7a3d 75%, #ff4d6b 100%);
+  box-shadow:0 0 60px rgba(255,170,60,.6), 0 0 120px rgba(255,90,90,.35);}
+#race-sun::after{content:'';position:absolute;left:0;right:0;bottom:0;height:34%;
+  background:repeating-linear-gradient(0deg, transparent 0 4px, #170826 4px 9px);}
+#race-mountains{position:absolute;left:0;right:0;bottom:42%;height:20%;z-index:1;
+  background:linear-gradient(160deg,#3a1552,#170826);
+  clip-path:polygon(0% 100%,0% 55%,6% 30%,12% 60%,18% 20%,25% 58%,32% 15%,40% 62%,48% 25%,
+    55% 58%,62% 12%,70% 60%,78% 22%,85% 58%,92% 18%,100% 55%,100% 100%);}
+#race-horizon{position:absolute;left:0;right:0;top:58%;height:2px;background:var(--cyan);
+  box-shadow:0 0 12px var(--cyan), 0 0 26px var(--cyan);}
+#race-floor{position:absolute;left:-25%;right:-25%;bottom:0;height:42%;background:#0a0316;overflow:hidden;}
+#race-floor::before{content:'';position:absolute;inset:0;
+  background-image:
+    repeating-linear-gradient(90deg, rgba(0,240,255,.35) 0px, rgba(0,240,255,.35) 2px, transparent 2px, transparent 46px),
+    repeating-linear-gradient(0deg, rgba(0,240,255,.25) 0px, rgba(0,240,255,.25) 2px, transparent 2px, transparent 30px);
+  transform:perspective(240px) rotateX(58deg); transform-origin:top center;}
+
+#race-finish-line{position:absolute;left:90%;top:8%;bottom:8%;width:0;border-left:3px dashed var(--cyan);
+  box-shadow:0 0 10px var(--cyan);opacity:.8;z-index:3;}
+
+#race-lanes{position:absolute;left:0;right:0;bottom:6%;top:60%;display:flex;flex-direction:column;
+  justify-content:space-around;z-index:4;}
+.race-lane{position:relative;height:20%;width:100%;}
+.race-car{position:absolute;left:2%;bottom:2px;width:56px;height:26px;transition:left .15s linear;}
+.race-car .car-body{position:absolute;left:0;bottom:8px;width:56px;height:15px;border:2px solid var(--car-color);
+  border-radius:9px 16px 6px 6px;background:rgba(5,4,10,.5);
+  box-shadow:0 0 8px var(--car-color),0 0 18px var(--car-color);}
+.race-car .car-body::before{content:'';position:absolute;left:12px;top:-8px;width:22px;height:10px;
+  border:2px solid var(--car-color);border-bottom:none;border-radius:8px 8px 0 0;background:rgba(5,4,10,.4);}
+.race-car .car-wheel{position:absolute;bottom:0;width:11px;height:11px;border-radius:50%;
+  border:2px solid var(--car-color);background:#050308;box-shadow:0 0 6px var(--car-color);}
+.race-car .car-wheel.front{left:6px;}
+.race-car .car-wheel.rear{right:6px;}
+.race-tag{position:absolute;left:2%;bottom:30px;font-size:10px;letter-spacing:1px;white-space:nowrap;
+  text-shadow:0 0 6px currentColor;transition:left .15s linear;}
+
+#paragraph-textbox{background:rgba(10,3,22,.85);border-top:1px solid rgba(0,240,255,.35);
+  padding:22px 30px 16px;text-align:center;box-shadow:0 -8px 30px rgba(0,0,0,.5);}
+#paragraph-text{max-width:800px;margin:0 auto;font-size:clamp(16px,2.2vw,23px);line-height:1.8;letter-spacing:.5px;}
+#paragraph-text span.pending{color:var(--dim);}
+#paragraph-text span.correct{color:var(--green);}
+#paragraph-text span.incorrect{color:var(--red);text-decoration:underline;text-decoration-color:var(--red);}
+#paragraph-text span.current{border-bottom:2px solid var(--yellow);animation:caret-blink 1s step-start infinite;}
+@keyframes caret-blink{50%{border-bottom-color:transparent;}}
+#paragraph-hint{margin-top:10px;font-size:11px;color:var(--dim);letter-spacing:1px;}
+
+/* pause overlay */
+#pause-overlay{position:absolute;inset:0;z-index:10;display:none;align-items:center;justify-content:center;
+  flex-direction:column;background:rgba(5,6,13,.88);}
+#pause-overlay.active{display:flex;}
+
+/* toasts */
+#toast-container{position:absolute;top:16px;right:16px;z-index:20;display:flex;flex-direction:column;gap:10px;
+  align-items:flex-end;pointer-events:none;}
+.toast{background:rgba(19,24,41,.95);border:1px solid var(--cyan);border-left:4px solid var(--yellow);
+  border-radius:8px;padding:10px 16px;font-size:13px;min-width:200px;max-width:280px;text-align:left;
+  box-shadow:0 0 16px rgba(0,240,255,.3);animation:toast-in .25s ease, toast-out .4s ease 2.6s forwards;}
+.toast b{color:var(--yellow);}
+@keyframes toast-in{from{transform:translateX(40px);opacity:0;}to{transform:translateX(0);opacity:1;}}
+@keyframes toast-out{to{transform:translateX(40px);opacity:0;}}
+
+/* results */
+.results-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px 40px;margin:24px 0;}
+.results-grid .stat{background:rgba(19,24,41,.6);border:1px solid rgba(0,240,255,.25);border-radius:10px;padding:14px 20px;}
+.results-grid .stat .num{font-size:28px;color:var(--cyan);text-shadow:0 0 8px var(--cyan);}
+.results-grid .stat .lbl{color:var(--dim);font-size:12px;letter-spacing:1px;}
+#new-best-badge{color:var(--yellow);font-size:12px;margin-top:4px;display:none;}
+#new-achievements-list{margin:10px 0 20px;max-width:420px;}
+
+/* achievements screen */
+#achievements-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;
+  max-width:900px;width:100%;max-height:60vh;overflow-y:auto;padding:10px;}
+.badge{background:rgba(19,24,41,.7);border:1px solid rgba(255,255,255,.12);border-radius:10px;
+  padding:14px 10px;text-align:center;}
+.badge.unlocked{border-color:var(--yellow);box-shadow:0 0 14px rgba(247,255,0,.25);}
+.badge .icon{font-size:30px;margin-bottom:6px;}
+.badge.locked .icon{filter:grayscale(1) brightness(.5);}
+.badge .name{font-size:12px;letter-spacing:1px;margin-bottom:4px;}
+.badge.locked .name{color:var(--dim);}
+.badge .desc{font-size:10px;color:var(--dim);line-height:1.4;}
+
+/* level up flash */
+#levelup-flash{position:fixed;inset:0;z-index:30;pointer-events:none;background:radial-gradient(circle,rgba(247,255,0,.35),transparent 70%);
+  opacity:0;}
+#levelup-flash.show{animation:levelup-flash .8s ease;}
+@keyframes levelup-flash{0%{opacity:0;}20%{opacity:1;}100%{opacity:0;}}
+
+@media (max-width:700px){
+  .results-grid{grid-template-columns:1fr;}
+  #hud{font-size:11px;gap:10px;}
+  .bar-track{width:70px;}
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ================= MENU ================= -->
+  <div class="screen active" id="screen-menu">
+    <h1 class="title glow-cyan">TYPE SPEED ARCADE</h1>
+    <p class="subtitle">// train your fingers. fight for combo. never miss a key.</p>
+    <div class="row">
+      <button class="btn" id="btn-play">PLAY</button>
+      <button class="btn magenta" id="btn-menu-achievements">ACHIEVEMENTS</button>
+    </div>
+    <label class="mute-toggle"><input type="checkbox" id="chk-mute"> mute sound</label>
+    <div class="stat-line" id="menu-summary">Level 1 &middot; 0 XP</div>
+  </div>
+
+  <!-- ================= MODE SELECT ================= -->
+  <div class="screen" id="screen-mode-select">
+    <h1 class="title glow-cyan" style="font-size:clamp(26px,4vw,40px)">CHOOSE YOUR MODE</h1>
+    <div class="diff-row" id="diff-row">
+      <span class="diff-label">DIFFICULTY</span>
+      <button class="diff-btn" data-diff="easy">EASY</button>
+      <button class="diff-btn" data-diff="normal">NORMAL</button>
+      <button class="diff-btn" data-diff="hard">HARD</button>
+    </div>
+    <p class="diff-desc" id="diff-desc"></p>
+    <div class="mode-cards">
+      <div class="mode-card" id="card-arcade" data-mode="arcade">
+        <div class="icon">🕹️</div>
+        <h3 class="glow-cyan">ARCADE</h3>
+        <p>Words fall from the sky. Type fast, keep your combo, survive boss fights. Difficulty ramps up forever.</p>
+        <div class="best" id="arcade-best">Best: -- WPM / --%</div>
+      </div>
+      <div class="mode-card paragraph" id="card-paragraph" data-mode="paragraph">
+        <div class="icon">📄</div>
+        <h3 class="glow-magenta">PARAGRAPH</h3>
+        <p>Calm, self-paced typing test. Type through a passage at your own speed. No pressure, just progress.</p>
+        <div class="best" id="paragraph-best">Best: -- WPM / --%</div>
+      </div>
+    </div>
+    <div class="row">
+      <button class="btn ghost small" id="btn-back-menu1">BACK</button>
+    </div>
+  </div>
+
+  <!-- ================= COUNTDOWN ================= -->
+  <div class="screen" id="screen-countdown">
+    <div id="countdown-number">3</div>
+  </div>
+
+  <!-- ================= PLAYING ================= -->
+  <div class="screen" id="screen-playing" style="flex-direction:column;">
+    <div id="hud">
+      <div class="hud-group"><span class="hud-label">WPM</span><span class="hud-value" id="hud-wpm">0</span></div>
+      <div class="hud-group"><span class="hud-label">ACC</span><span class="hud-value" id="hud-accuracy">100%</span></div>
+      <div class="hud-group"><span class="hud-label">COMBO</span>
+        <div class="bar-track"><div class="bar-fill" id="hud-combo-fill"></div></div>
+        <span class="hud-value" id="hud-combo-num">0</span></div>
+      <div class="hud-group"><span class="hud-label">LV</span><span class="hud-value" id="hud-level">1</span>
+        <div class="bar-track"><div class="bar-fill" id="hud-xp-fill"></div></div></div>
+      <div class="hud-group" id="hud-health-wrap"><span class="hud-label">HP</span>
+        <div class="bar-track"><div class="bar-fill" id="hud-health-fill" style="width:100%"></div></div></div>
+      <div class="hud-group"><span id="hud-streak">🔥 0</span></div>
+    </div>
+
+    <div id="playfield">
+      <div id="danger-zone"></div>
+      <div id="boss-banner">BOSS INCOMING</div>
+      <div id="boss-overlay">
+        <div id="boss-name">GLITCH SENTINEL</div>
+        <div id="boss-sprite"><div class="ring"></div><div class="ring2"></div><div class="core"></div></div>
+        <div id="boss-health-track"><div id="boss-health-fill"></div></div>
+        <div id="boss-timer-track"><div id="boss-timer-fill"></div></div>
+        <div id="boss-word"></div>
+      </div>
+    </div>
+
+    <div id="paragraph-wrap">
+      <div id="race-scene">
+        <div id="race-sky"><div id="race-stars"></div><div id="race-sun"></div></div>
+        <div id="race-mountains"></div>
+        <div id="race-horizon"></div>
+        <div id="race-floor"></div>
+        <div id="race-finish-line"></div>
+        <div id="race-lanes"></div>
+      </div>
+      <div id="paragraph-textbox">
+        <div id="paragraph-text"></div>
+        <div id="paragraph-hint">Just start typing &middot; fix red letters with Backspace &middot; Esc to quit</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= PAUSE OVERLAY ================= -->
+  <div id="pause-overlay">
+    <h1 class="glow-yellow" style="letter-spacing:4px;">PAUSED</h1>
+    <div class="row">
+      <button class="btn" id="btn-resume">RESUME</button>
+      <button class="btn ghost" id="btn-quit">QUIT TO MENU</button>
+    </div>
+    <label class="mute-toggle"><input type="checkbox" id="chk-mute-pause"> mute sound</label>
+  </div>
+
+  <!-- ================= RESULTS ================= -->
+  <div class="screen" id="screen-results">
+    <h1 class="title glow-yellow" id="results-title" style="font-size:clamp(28px,5vw,48px)">RUN COMPLETE</h1>
+    <div class="results-grid">
+      <div class="stat"><div class="num" id="res-wpm">0</div><div class="lbl">WPM</div></div>
+      <div class="stat"><div class="num" id="res-accuracy">0%</div><div class="lbl">ACCURACY</div></div>
+      <div class="stat"><div class="num" id="res-score">0</div><div class="lbl">SCORE</div></div>
+      <div class="stat"><div class="num" id="res-xp">0</div><div class="lbl">XP EARNED</div></div>
+    </div>
+    <div id="new-best-badge">⭐ NEW BEST! ⭐</div>
+    <div id="race-result-line" class="stat-line"></div>
+    <div id="new-achievements-list"></div>
+    <div class="row">
+      <button class="btn" id="btn-play-again">PLAY AGAIN</button>
+      <button class="btn magenta" id="btn-change-mode">CHANGE MODE</button>
+      <button class="btn ghost" id="btn-results-menu">MENU</button>
+    </div>
+  </div>
+
+  <!-- ================= ACHIEVEMENTS ================= -->
+  <div class="screen" id="screen-achievements">
+    <h1 class="title glow-magenta" style="font-size:clamp(26px,4vw,40px)">ACHIEVEMENTS</h1>
+    <div id="achievements-grid"></div>
+    <div class="row"><button class="btn ghost small" id="btn-back-achievements">BACK</button></div>
+  </div>
+
+  <div id="toast-container"></div>
+  <div id="levelup-flash"></div>
+</div>
+
+<script>
+/* =========================================================
+   SECTION: CONFIG & CONSTANTS
+   ========================================================= */
+const STORAGE_KEY = 'typingGameProfile_v1';
+
+const BOSS_NAMES = ['GLITCH SENTINEL','NULL WRAITH','SYNTAX DEMON','BYTE REAPER','CIPHER TITAN','ECHO WARDEN','KERNEL BEAST'];
+
+const BOT_CONFIG = [
+  {id:'bot1', name:'ROOKIE', wpm:12, color:'#ff8a3d'},
+  {id:'bot2', name:'RACER',  wpm:20, color:'#39ff88'},
+  {id:'bot3', name:'PRO',    wpm:30, color:'#b06bff'}
+];
+const PLAYER_RACER = {id:'player', name:'YOU', color:'#00f0ff'};
+
+function xpForLevel(n){ return 50*n*n + 50*n; }
+function levelFromXP(totalXP){
+  let n = 0;
+  while (xpForLevel(n+1) <= totalXP) n++;
+  return n;
+}
+function xpProgress(totalXP){
+  const lvl = levelFromXP(totalXP);
+  const cur = xpForLevel(lvl), next = xpForLevel(lvl+1);
+  return { level: lvl, pct: Math.min(100, Math.max(0, ((totalXP-cur)/(next-cur))*100)) };
+}
+
+const ACHIEVEMENTS = [
+  {id:'firstRun', name:'First Steps', desc:'Complete your first run.', icon:'🎬',
+    check:(p)=> p.lifetimeStats.totalRunsPlayed >= 1},
+  {id:'speedster_40', name:'Getting Quick', desc:'Reach 40 WPM in a run.', icon:'⚡',
+    check:(p,r)=> r && r.wpm >= 40},
+  {id:'speedster_60', name:'Speedster', desc:'Reach 60 WPM in a run.', icon:'⚡',
+    check:(p,r)=> r && r.wpm >= 60},
+  {id:'speedster_100', name:'Lightning Fingers', desc:'Reach 100 WPM in a run.', icon:'🌩️',
+    check:(p,r)=> r && r.wpm >= 100},
+  {id:'accuracy_95', name:'Sharp Shooter', desc:'Finish a run with 95%+ accuracy.', icon:'🎯',
+    check:(p,r)=> r && r.charsTyped >= 30 && r.accuracy >= 95},
+  {id:'accuracy_99', name:'Flawless', desc:'Finish a run with 99%+ accuracy.', icon:'💎',
+    check:(p,r)=> r && r.charsTyped >= 30 && r.accuracy >= 99},
+  {id:'combo_10', name:'Warming Up', desc:'Reach a 10 combo.', icon:'🔥',
+    check:(p,r)=> r && r.maxCombo >= 10},
+  {id:'combo_25', name:'On Fire', desc:'Reach a 25 combo.', icon:'🔥',
+    check:(p,r)=> r && r.maxCombo >= 25},
+  {id:'combo_50', name:'Unstoppable', desc:'Reach a 50 combo.', icon:'☄️',
+    check:(p,r)=> r && r.maxCombo >= 50},
+  {id:'bossSlayer_1', name:'Boss Slayer', desc:'Defeat your first boss.', icon:'👑',
+    check:(p)=> p.lifetimeStats.totalBossesDefeated >= 1},
+  {id:'bossSlayer_5', name:'Boss Hunter', desc:'Defeat 5 bosses.', icon:'👑',
+    check:(p)=> p.lifetimeStats.totalBossesDefeated >= 5},
+  {id:'bossSlayer_20', name:'Boss Nemesis', desc:'Defeat 20 bosses.', icon:'🏆',
+    check:(p)=> p.lifetimeStats.totalBossesDefeated >= 20},
+  {id:'level_5', name:'Level 5', desc:'Reach level 5.', icon:'⭐',
+    check:(p)=> levelFromXP(p.totalXP) >= 5},
+  {id:'level_10', name:'Level 10', desc:'Reach level 10.', icon:'🌟',
+    check:(p)=> levelFromXP(p.totalXP) >= 10},
+  {id:'level_25', name:'Level 25', desc:'Reach level 25.', icon:'✨',
+    check:(p)=> levelFromXP(p.totalXP) >= 25},
+  {id:'streak_3', name:'Habit Forming', desc:'3-day play streak.', icon:'📅',
+    check:(p)=> p.streak.currentStreak >= 3},
+  {id:'streak_7', name:'Weekly Warrior', desc:'7-day play streak.', icon:'📆',
+    check:(p)=> p.streak.currentStreak >= 7},
+  {id:'streak_30', name:'Dedicated', desc:'30-day play streak.', icon:'🗓️',
+    check:(p)=> p.streak.currentStreak >= 30},
+  {id:'wordsMilestone_100', name:'Wordsmith', desc:'Type 100 words lifetime.', icon:'📝',
+    check:(p)=> p.lifetimeStats.totalWordsTyped >= 100},
+  {id:'wordsMilestone_1000', name:'Novelist', desc:'Type 1000 words lifetime.', icon:'📚',
+    check:(p)=> p.lifetimeStats.totalWordsTyped >= 1000},
+  {id:'paragraphPerfect', name:'Perfect Passage', desc:'Finish a paragraph run at 100% accuracy.', icon:'🏅',
+    check:(p,r)=> r && r.mode === 'paragraph' && r.accuracy >= 100},
+  {id:'nightOwl', name:'Night Owl', desc:'Play between midnight and 4am.', icon:'🦉',
+    check:(p,r)=> { const h = new Date().getHours(); return h >= 0 && h < 4; }},
+  {id:'comeback', name:'Comeback Kid', desc:'Reach a 10 combo after a rough patch.', icon:'💪',
+    check:(p,r)=> r && r.hadComeback === true},
+];
+
+/* =========================================================
+   SECTION: WORD BANK
+   ========================================================= */
+const WORD_BANK = {
+  tier1:['the','and','you','are','for','not','but','can','all','get','has','was','who','how','now','way','day','man','see','him',
+    'two','use','her','she','his','out','one','our','had','let','put','say','she','too','any','end','run','sit','win','top',
+    'cat','dog','sun','sky','red','big','hot','ice','job','key','leg','map','net','oak','pen','rat','sea','tea','van','zoo',
+    'ask','box','cup','egg','fox','gum','hat','ink','jam','kit','log','mud','nap','owl','pig','rug','sad','tap','urn','wax'],
+  tier2:['apple','happy','quick','brave','light','sound','world','music','table','chair','plant','river','stone','cloud','smile',
+    'dance','field','grape','house','juice','knife','lemon','money','night','ocean','paper','queen','radio','sugar','tiger',
+    'umbra','video','water','xerox','yield','zebra','bread','candy','dream','eagle','flame','ghost','honey','image','joker',
+    'karma','lucky','magic','noble','orbit','peace','quilt','robot','storm','trust','unity','vivid','windy'],
+  tier3:['keyboard','mountain','sandwich','elephant','umbrella','building','computer','favorite','hospital','industry','junction',
+    'kangaroo','landmark','marathon','notebook','operator','painting','quantity','regional','sunshine','triangle','universe',
+    'vacation','waterway','yesterday','absolute','birthday','calendar','daylight','envelope','festival','glorious','historic',
+    'infinite','judgment','locomote','magnetic'],
+  tier4:['adventure','xylophone','beautiful','fantastic','generosity','helicopter','impossible','javascript','keystroke',
+    'laboratory','mysterious','navigation','opportunity','philosophy','questionable','revolutionary','spectacular','tremendous',
+    'understanding','vocabulary','wonderfully','extraordinary','photography','architecture','communication','determination',
+    'imagination','independence','organization','productivity','responsibility','simultaneously','sophisticated','technology'],
+  phrases2:['run fast','type now','stay calm','keep going','good job','try again','well done','level up','look out','move fast',
+    'be brave','think fast','play hard','win big','no mercy','full speed','high score','next level','game on','power up'],
+  phrases3:['you can do it','keep up the pace','practice makes perfect','the quick fox','never give up now','type it right now',
+    'speed and accuracy','one more time please','focus on the goal','win this round now']
+};
+
+/* =========================================================
+   SECTION: PASSAGE BANK
+   ========================================================= */
+const PASSAGE_BANK = {
+  easy:[
+    "I like cats. Cats are nice pets. My cat likes to play.",
+    "The sun is hot today. I want to go to the park. I will bring my ball.",
+    "She has a red bike. She rides it every day. It makes her happy.",
+    "We go to school by bus. The bus is yellow. I sit with my friend.",
+    "My family is big. I have two brothers and one sister. We love to eat pizza together.",
+    "Look at the dog. The dog is brown. It likes to run and jump.",
+    "Today is a good day. The sky is blue. Birds sing in the trees.",
+    "I can read a book. Books are fun. I read every night before bed.",
+    "This is my house. It is small and white. I live here with my family.",
+    "He plays with his toys. His favorite toy is a red car. He plays every day after school.",
+    "The cat sat on the mat. It looked at the birds outside. Then it went to sleep.",
+    "We eat breakfast at seven. I like eggs and toast. My sister likes cereal.",
+    "It is raining outside. I stay inside and draw pictures. I use blue and green colors.",
+    "My best friend is kind. We play together every day. We like to ride bikes.",
+    "The little boy has a dog. The dog is happy. They play in the yard all day."
+  ],
+  normal:[
+    "The quick brown fox jumps over the lazy dog. This simple sentence has been used for decades to test typewriters and keyboards.",
+    "Practice makes perfect. The more you type, the faster and more accurate you will become over time.",
+    "In the middle of every difficulty lies opportunity. Keep pushing forward, one keystroke at a time.",
+    "The rain in Spain falls mainly on the plain, or so the old saying goes. Rhythm and repetition build muscle memory.",
+    "A journey of a thousand miles begins with a single step, and a fast typist begins with a single correct keystroke.",
+    "Technology moves fast, but your fingers can move faster. Stay relaxed, breathe, and let the words flow naturally.",
+    "The library was quiet except for the soft clatter of keyboards, each one telling a different story in a different rhythm.",
+    "Success is not final, failure is not fatal; it is the courage to continue that counts the most in the long run.",
+    "Somewhere between the first word and the last, you will find your rhythm. Trust your fingers, they know the way.",
+    "Coffee steamed gently on the desk as the programmer typed line after line, each keystroke a small act of creation.",
+    "The old clock ticked steadily in the corner while the storm outside rattled the windows of the quiet house.",
+    "Learning to type well is a bit like learning to play an instrument: awkward at first, but eventually second nature.",
+    "Every expert was once a beginner. Every fast typist once struggled to find the right keys on the board.",
+    "The city lights flickered on one by one as evening settled over the rooftops and the streets grew quiet.",
+    "Small steps, taken consistently every single day, will always outpace a burst of effort that fizzles out too soon.",
+    "Curiosity is the engine of achievement, and every new skill begins with the simple willingness to try something new.",
+    "The mountain trail wound upward through pine trees, past mossy rocks, toward a summit hidden in the clouds.",
+    "Good habits are hard to build and easy to break; typing practice, like any habit, rewards daily consistency.",
+    "Under the soft glow of a desk lamp, she typed through the night, chasing an idea she refused to let go of.",
+    "Speed will come with time, but accuracy comes with attention. Focus first on typing correctly, and speed will follow."
+  ],
+  hard:[
+    "Although the weather forecast had predicted clear skies, an unexpected storm rolled in during the early afternoon, catching hikers off guard along the exposed ridge line.",
+    "The committee, after much deliberation and several contentious debates, ultimately decided to postpone the vote until further research could be conducted on the proposal's long-term economic implications.",
+    "Despite her initial reluctance, she found herself increasingly captivated by the intricate plot twists of the novel, staying awake long after midnight to finish just one more chapter.",
+    "The archaeologists carefully excavated the site, uncovering artifacts that suggested a civilization far more advanced than previously believed possible for that particular era.",
+    "Navigating the labyrinthine streets of the old city required not only a detailed map but also a willingness to embrace occasional wrong turns as part of the adventure.",
+    "The quarterly report indicated a significant, albeit unevenly distributed, increase in revenue across most departments, with the notable exception of international sales.",
+    "Critics have long debated whether the author's dense, allusion-laden prose enhances or obscures the emotional core of the narrative.",
+    "As the negotiations dragged on into their third week, both parties began to signal, through carefully worded statements, a willingness to compromise on previously non-negotiable terms.",
+    "The scientist's hypothesis, though initially dismissed by her peers, was eventually vindicated by a series of meticulously controlled experiments conducted over the following decade.",
+    "Threading through the dense undergrowth, the expedition team relied on little more than a weathered compass and the faint, intermittent glow of the setting sun.",
+    "The orchestra's rendition of the symphony, marked by its unusually slow tempo, provoked a mixture of admiration and bewilderment among the assembled critics.",
+    "Given the sheer complexity of the legal framework, most small business owners find it prudent to consult an attorney before finalizing any cross-border contractual agreements."
+  ]
+};
+const DIFFICULTY_SETTINGS = {
+  easy:  { timeDiv:30000, scoreDiv:450, levelOffset:-2, label:'Simple A1/A2 sentences & a slower, forgiving ramp.' },
+  normal:{ timeDiv:20000, scoreDiv:300, levelOffset:0,  label:'Everyday passages & the standard difficulty ramp.' },
+  hard:  { timeDiv:12000, scoreDiv:180, levelOffset:2,  label:'Longer, complex passages & a fast, punishing ramp.' }
+};
+
+/* =========================================================
+   SECTION: STATE
+   ========================================================= */
+function defaultProfile(){
+  return {
+    schemaVersion: 1,
+    bestByMode:{ arcade:{bestWPM:0,bestAccuracy:0}, paragraph:{bestWPM:0,bestAccuracy:0} },
+    totalXP: 0,
+    lifetimeStats:{ totalWordsTyped:0, totalCharsTyped:0, totalCorrectChars:0, totalRunsPlayed:0,
+      totalBossesDefeated:0, totalPlayTimeMs:0 },
+    streak:{ currentStreak:0, bestStreak:0, lastPlayedDateISO:null },
+    unlockedAchievements: [],
+    settings:{ muted:false, reducedMotion:false, difficulty:'normal' },
+    lastResults:{ wpm:0, accuracy:0, score:0, xpEarned:0, date:null }
+  };
+}
+
+let Profile = null;
+
+const G = {
+  screen:'menu',
+  mode:null,               // 'arcade' | 'paragraph'
+  difficulty:'normal',     // 'easy' | 'normal' | 'hard'
+  runStartTime:0,
+  elapsedMs:0,
+  lastFrameTime:0,
+  score:0,
+  wordsTyped:0,
+  charsTyped:0,
+  correctChars:0,
+  incorrectChars:0,
+  combo:0,
+  maxCombo:0,
+  health:100,
+  activeWords:[],
+  targetWordId:null,
+  nextWordId:1,
+  spawnTimer:0,
+  recentWords:[],
+  bossActive:false,
+  boss:null,
+  wavesSinceBoss:0,
+  wordsSinceBoss:0,
+  nextBossScore:500,
+  bossIndex:0,
+  xpGainedThisRun:0,
+  missedWordsThisRun:0,
+  hadRoughPatch:false,
+  hadComeback:false,
+  paragraph:{ text:'', status:[], cursor:0, spans:[] },
+  race:{ bots:[], finishOrder:[] },
+  wpmSamples:[],
+  paused:false,
+};
+
+let playfieldEl, appEl;
+
+/* =========================================================
+   SECTION: PERSISTENCE
+   ========================================================= */
+function loadProfile(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return defaultProfile();
+    const obj = JSON.parse(raw);
+    return migrateProfile(obj);
+  }catch(e){
+    return defaultProfile();
+  }
+}
+function migrateProfile(obj){
+  const def = defaultProfile();
+  if (!obj.schemaVersion) obj.schemaVersion = 1;
+  // shallow-merge missing top level fields
+  for (const k in def){
+    if (!(k in obj)) obj[k] = def[k];
+  }
+  for (const k in def.bestByMode){
+    if (!obj.bestByMode[k]) obj.bestByMode[k] = def.bestByMode[k];
+  }
+  for (const k in def.lifetimeStats){
+    if (!(k in obj.lifetimeStats)) obj.lifetimeStats[k] = def.lifetimeStats[k];
+  }
+  for (const k in def.streak){
+    if (!(k in obj.streak)) obj.streak[k] = def.streak[k];
+  }
+  for (const k in def.settings){
+    if (!(k in obj.settings)) obj.settings[k] = def.settings[k];
+  }
+  return obj;
+}
+function saveProfile(){
+  try{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(Profile));
+  }catch(e){ /* storage unavailable, continue in-memory only */ }
+}
+
+/* =========================================================
+   SECTION: AUDIO ENGINE
+   ========================================================= */
+let audioCtx = null;
+function getAudioCtx(){
+  if (!audioCtx){
+    try{ audioCtx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ audioCtx = null; }
+  }
+  return audioCtx;
+}
+function beep({freq=440, duration=0.08, type='sine', gain=0.15, slideTo=null, delay=0}){
+  if (Profile && Profile.settings.muted) return;
+  const ctx = getAudioCtx();
+  if (!ctx) return;
+  const t0 = ctx.currentTime + delay;
+  const osc = ctx.createOscillator();
+  const g = ctx.createGain();
+  osc.type = type; osc.frequency.setValueAtTime(freq, t0);
+  if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + duration);
+  g.gain.setValueAtTime(gain, t0);
+  g.gain.exponentialRampToValueAtTime(0.001, t0 + duration);
+  osc.connect(g).connect(ctx.destination);
+  osc.start(t0); osc.stop(t0 + duration + 0.02);
+}
+const sfx = {
+  keyHit: ()=> beep({freq:600+Math.random()*100, duration:0.04, type:'square', gain:0.05}),
+  keyErr: ()=> beep({freq:220, duration:0.06, type:'sawtooth', gain:0.06}),
+  wordComplete: ()=> beep({freq:523, slideTo:784, duration:0.12, type:'sine', gain:0.14}),
+  miss: ()=> beep({freq:180, slideTo:90, duration:0.25, type:'sawtooth', gain:0.2}),
+  combo: (combo)=> beep({freq:Math.min(700+combo*5,1200), duration:0.05, type:'triangle', gain:0.09}),
+  levelUp: ()=>{ beep({freq:523,duration:0.12,type:'sine',gain:0.16}); beep({freq:659,duration:0.12,type:'sine',gain:0.16,delay:0.12});
+    beep({freq:784,duration:0.2,type:'sine',gain:0.18,delay:0.24}); },
+  bossHit: ()=> beep({freq:220, duration:0.15, type:'square', gain:0.22}),
+  bossDefeat: ()=>{ beep({freq:300,duration:0.15,type:'square',gain:0.2}); beep({freq:220,duration:0.15,type:'square',gain:0.2,delay:0.15});
+    beep({freq:523,duration:0.3,type:'sine',gain:0.22,delay:0.32}); beep({freq:784,duration:0.4,type:'sine',gain:0.22,delay:0.5}); },
+  achievement: ()=>{ beep({freq:660,duration:0.1,type:'sine',gain:0.15}); beep({freq:880,duration:0.18,type:'sine',gain:0.15,delay:0.1}); }
+};
+
+/* =========================================================
+   SECTION: DIFFICULTY / SPAWN SYSTEM (arcade)
+   ========================================================= */
+function getDifficultyLevel(){
+  const s = DIFFICULTY_SETTINGS[G.difficulty] || DIFFICULTY_SETTINGS.normal;
+  const timeLevel = Math.floor(G.elapsedMs/s.timeDiv);
+  const scoreLevel = Math.floor(G.score/s.scoreDiv);
+  return Math.max(0, Math.max(timeLevel, scoreLevel) + s.levelOffset);
+}
+function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
+function getFallSpeed(d){ return clamp(60+d*6,60,320); }
+function getSpawnInterval(d){ return clamp(2200-d*70,450,2200); }
+function getMaxConcurrent(d){ return clamp(2+Math.floor(d/3),2,8); }
+function getTierWeights(d){
+  if (d<3) return {tier1:0.9,tier2:0.1};
+  if (d<6) return {tier1:0.5,tier2:0.4,tier3:0.1};
+  if (d<10) return {tier1:0.25,tier2:0.4,tier3:0.25,tier4:0.1};
+  if (d<15) return {tier2:0.35,tier3:0.35,tier4:0.2,phrases2:0.1};
+  return {tier2:0.2,tier3:0.3,tier4:0.25,phrases2:0.15,phrases3:0.1};
+}
+function weightedPick(weights){
+  const entries = Object.entries(weights);
+  const total = entries.reduce((s,[,w])=>s+w,0);
+  let r = Math.random()*total;
+  for (const [k,w] of entries){ if (r<w) return k; r -= w; }
+  return entries[0][0];
+}
+function pickWord(d){
+  const weights = getTierWeights(d);
+  let attempts = 0, word, tier;
+  do{
+    tier = weightedPick(weights);
+    const list = WORD_BANK[tier];
+    word = list[Math.floor(Math.random()*list.length)];
+    attempts++;
+  } while (G.recentWords.includes(word) && attempts < 8);
+  G.recentWords.push(word);
+  if (G.recentWords.length>5) G.recentWords.shift();
+  return word;
+}
+function occupiedLanes(laneCount){
+  const set = new Set();
+  for (const w of G.activeWords) set.add(w.lane);
+  return set;
+}
+function pickLane(laneCount){
+  const occ = occupiedLanes(laneCount);
+  const free = [];
+  for (let i=0;i<laneCount;i++) if(!occ.has(i)) free.push(i);
+  if (free.length) return free[Math.floor(Math.random()*free.length)];
+  return Math.floor(Math.random()*laneCount);
+}
+function spawnWord(){
+  const d = getDifficultyLevel();
+  const laneCount = getMaxConcurrent(d)+1;
+  const lane = pickLane(laneCount);
+  const text = pickWord(d);
+  const el = document.createElement('div');
+  el.className = 'falling-word';
+  el.innerHTML = '<span class="matched"></span><span class="pending"></span>';
+  playfieldEl.appendChild(el);
+  const pfWidth = playfieldEl.clientWidth;
+  const xPct = ((lane+0.5)/laneCount)*100;
+  const word = {
+    id: G.nextWordId++, text, typedLen:0, lane, y:-40,
+    speed:getFallSpeed(d), el, xPct
+  };
+  el.style.left = xPct+'%';
+  el.style.top = '-40px';
+  updateWordDOM(word);
+  G.activeWords.push(word);
+}
+function updateWordDOM(word){
+  const matched = word.text.slice(0,word.typedLen);
+  const pending = word.text.slice(word.typedLen);
+  word.el.children[0].textContent = matched;
+  word.el.children[1].textContent = pending;
+  word.el.style.top = word.y+'px';
+}
+function removeWord(word){
+  word.el.remove();
+  G.activeWords = G.activeWords.filter(w=>w.id!==word.id);
+  if (G.targetWordId===word.id) G.targetWordId=null;
+}
+
+/* =========================================================
+   SECTION: GAMIFICATION HELPERS
+   ========================================================= */
+function registerKeystroke(isCorrect){
+  G.charsTyped++;
+  if (isCorrect) G.correctChars++; else G.incorrectChars++;
+}
+function incrementCombo(){
+  G.combo++;
+  if (G.combo>G.maxCombo) G.maxCombo=G.combo;
+  if (G.hadRoughPatch && G.combo>=10) { G.hadComeback = true; }
+  sfx.combo(G.combo);
+  const num = document.getElementById('hud-combo-num');
+  num.classList.remove('pulse'); void num.offsetWidth; num.classList.add('pulse');
+}
+function resetCombo(){
+  G.combo = 0;
+}
+function currentAccuracy(){
+  if (G.charsTyped===0) return 100;
+  return (G.correctChars/G.charsTyped)*100;
+}
+function currentWPM(){
+  const minutes = Math.max(G.elapsedMs/60000, 1/60);
+  return (G.correctChars/5)/minutes;
+}
+function awardXP(amount){
+  G.xpGainedThisRun += amount;
+  const before = levelFromXP(Profile.totalXP);
+  Profile.totalXP += amount;
+  const after = levelFromXP(Profile.totalXP);
+  if (after>before){
+    sfx.levelUp();
+    showLevelUpFlash();
+    queueToast('LEVEL UP!', `You reached level <b>${after}</b>`);
+  }
+  refreshHUD();
+}
+function showLevelUpFlash(){
+  const f = document.getElementById('levelup-flash');
+  f.classList.remove('show'); void f.offsetWidth; f.classList.add('show');
+}
+function updateDailyStreak(){
+  const today = new Date().toISOString().slice(0,10);
+  if (Profile.streak.lastPlayedDateISO===today) return;
+  const yesterday = new Date(Date.now()-86400000).toISOString().slice(0,10);
+  if (Profile.streak.lastPlayedDateISO===yesterday){
+    Profile.streak.currentStreak += 1;
+  } else {
+    Profile.streak.currentStreak = 1;
+  }
+  Profile.streak.bestStreak = Math.max(Profile.streak.bestStreak, Profile.streak.currentStreak);
+  Profile.streak.lastPlayedDateISO = today;
+  saveProfile();
+}
+function queueToast(title, bodyHtml){
+  const c = document.getElementById('toast-container');
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.innerHTML = `<b>${title}</b><div>${bodyHtml}</div>`;
+  c.appendChild(t);
+  setTimeout(()=>t.remove(), 3100);
+}
+function checkAchievements(runResult){
+  const newly = [];
+  for (const a of ACHIEVEMENTS){
+    if (Profile.unlockedAchievements.includes(a.id)) continue;
+    let ok=false;
+    try{ ok = a.check(Profile, runResult); }catch(e){ ok=false; }
+    if (ok){
+      Profile.unlockedAchievements.push(a.id);
+      newly.push(a);
+    }
+  }
+  if (newly.length) saveProfile();
+  return newly;
+}
+
+/* =========================================================
+   SECTION: PARTICLES & SHAKE
+   ========================================================= */
+function spawnParticles(xPx, yPx, count, color){
+  for (let i=0;i<count;i++){
+    const p = document.createElement('div');
+    p.className='particle';
+    const angle = Math.random()*Math.PI*2;
+    const dist = 30+Math.random()*50;
+    p.style.setProperty('--dx', Math.cos(angle)*dist+'px');
+    p.style.setProperty('--dy', Math.sin(angle)*dist+'px');
+    p.style.setProperty('--rot', (Math.random()*360)+'deg');
+    p.style.left = xPx+'px'; p.style.top = yPx+'px';
+    p.style.background = color || 'var(--cyan)';
+    playfieldEl.appendChild(p);
+    setTimeout(()=>p.remove(),650);
+  }
+}
+function triggerShake(size){
+  const cls = size==='lg' ? 'shake-lg' : 'shake-sm';
+  appEl.classList.remove('shake-sm','shake-lg'); void appEl.offsetWidth; appEl.classList.add(cls);
+  setTimeout(()=>appEl.classList.remove(cls), 400);
+}
+
+/* =========================================================
+   SECTION: INPUT HANDLING
+   ========================================================= */
+function isPrintableKey(e){
+  return e.key.length===1 && !e.ctrlKey && !e.metaKey && !e.altKey;
+}
+document.addEventListener('keydown', (e)=>{
+  getAudioCtx(); // unlock audio on first interaction
+  if (e.key==='Escape'){
+    if (G.screen==='playing') togglePause();
+    return;
+  }
+  if (G.paused) return;
+  if (G.screen!=='playing') return;
+
+  if (G.mode==='arcade'){
+    if (G.bossActive){
+      if (isPrintableKey(e)) handleBossKey(e.key);
+      return;
+    }
+    if (isPrintableKey(e)) handleArcadeKey(e.key);
+  } else if (G.mode==='paragraph'){
+    if (e.key==='Backspace'){ handleParagraphBackspace(); e.preventDefault(); return; }
+    if (isPrintableKey(e)) handleParagraphKey(e.key);
+  }
+});
+
+function handleArcadeKey(ch){
+  let target = G.activeWords.find(w=>w.id===G.targetWordId);
+  if (target){
+    const expected = target.text[target.typedLen];
+    if (ch!==expected){
+      target.typedLen = 0;
+      updateWordDOM(target);
+      registerKeystroke(false);
+      resetCombo();
+      G.targetWordId = null;
+      target.el.classList.add('miss-flash');
+      setTimeout(()=>target.el.classList.remove('miss-flash'),200);
+      refreshHUD();
+      return;
+    }
+    target.typedLen++;
+    registerKeystroke(true);
+    sfx.keyHit();
+    updateWordDOM(target);
+    if (target.typedLen===target.text.length){
+      completeArcadeWord(target);
+    }
+    refreshHUD();
+    return;
+  }
+  const candidates = G.activeWords.filter(w=>w.text[0]===ch).sort((a,b)=>b.y-a.y);
+  const found = candidates[0];
+  if (!found){ registerKeystroke(false); refreshHUD(); return; }
+  G.targetWordId = found.id;
+  found.typedLen = 1;
+  registerKeystroke(true);
+  sfx.keyHit();
+  updateWordDOM(found);
+  if (found.typedLen===found.text.length) completeArcadeWord(found);
+  refreshHUD();
+}
+
+function completeArcadeWord(word){
+  const rect = word.el.getBoundingClientRect();
+  const pfRect = playfieldEl.getBoundingClientRect();
+  spawnParticles(rect.left-pfRect.left+rect.width/2, rect.top-pfRect.top+rect.height/2, 10, 'var(--green)');
+  sfx.wordComplete();
+  incrementCombo();
+  G.wordsTyped++;
+  G.wordsSinceBoss++;
+  const comboBonus = Math.min(Math.floor(G.combo/5)*2, 40);
+  const baseScore = 10 + word.text.length*2;
+  G.score += baseScore + comboBonus;
+  const xp = 10 + Math.floor(word.text.length*1.5) + comboBonus;
+  awardXP(xp);
+  removeWord(word);
+  maybeTriggerBoss();
+}
+
+function handleParagraphKey(ch){
+  const p = G.paragraph;
+  if (p.cursor>=p.text.length) return;
+  const expected = p.text[p.cursor];
+  const correct = (ch===expected);
+  p.status[p.cursor] = correct ? 'correct' : 'incorrect';
+  registerKeystroke(correct);
+  if (correct){ incrementCombo(); sfx.keyHit(); } else { resetCombo(); sfx.keyErr(); }
+  p.cursor++;
+  renderParagraphSpan(p.cursor-1);
+  updateParagraphCaret();
+  updateRaceScene();
+  refreshHUD();
+  if (p.cursor>=p.text.length) completeParagraph();
+}
+function handleParagraphBackspace(){
+  const p = G.paragraph;
+  if (p.cursor<=0) return;
+  p.cursor--;
+  p.status[p.cursor] = 'pending';
+  renderParagraphSpan(p.cursor);
+  updateParagraphCaret();
+  updateRaceScene();
+}
+function renderParagraphSpan(i){
+  const p = G.paragraph;
+  const span = p.spans[i];
+  span.className = p.status[i];
+}
+function updateParagraphCaret(){
+  const p = G.paragraph;
+  p.spans.forEach(s=>s.classList.remove('current'));
+  if (p.cursor<p.spans.length) p.spans[p.cursor].classList.add('current');
+}
+
+/* =========================================================
+   SECTION: BOSS SYSTEM
+   ========================================================= */
+function maybeTriggerBoss(){
+  if (G.bossActive) return;
+  if (G.score>=G.nextBossScore || G.wordsSinceBoss>=15*5){
+    startBossIntro();
+  }
+}
+function generateBossQueue(bossIdx){
+  const d = getDifficultyLevel();
+  const n = 6 + bossIdx;
+  const pool = [...WORD_BANK.tier3, ...WORD_BANK.tier4, ...WORD_BANK.phrases2];
+  const q = [];
+  for (let i=0;i<n;i++) q.push(pool[Math.floor(Math.random()*pool.length)]);
+  return q;
+}
+function startBossIntro(){
+  G.bossActive = true;
+  G.wordsSinceBoss = 0;
+  document.getElementById('boss-banner').classList.add('show');
+  // clear normal words
+  [...G.activeWords].forEach(w=>{ w.el.style.transition='opacity .3s'; w.el.style.opacity='0'; setTimeout(()=>w.el.remove(),300); });
+  G.activeWords = [];
+  G.targetWordId = null;
+  setTimeout(()=>{
+    document.getElementById('boss-banner').classList.remove('show');
+    startBossFight();
+  }, 1400);
+}
+function startBossFight(){
+  const idx = G.bossIndex;
+  const name = BOSS_NAMES[idx % BOSS_NAMES.length];
+  const maxHealth = 100 + idx*20;
+  G.boss = {
+    name, maxHealth, health:maxHealth,
+    wordQueue:generateBossQueue(idx), currentIndex:0,
+    typedLen:0, timeLimitMs:45000+idx*2000, timeRemainingMs:45000+idx*2000
+  };
+  document.getElementById('boss-name').textContent = name;
+  document.getElementById('boss-overlay').classList.add('active');
+  document.getElementById('boss-sprite').classList.remove('shatter');
+  updateBossWordDOM();
+  updateBossHealthDOM();
+}
+function currentBossWord(){
+  const b = G.boss;
+  if (b.currentIndex>=b.wordQueue.length){
+    b.wordQueue.push(...generateBossQueue(G.bossIndex));
+  }
+  return b.wordQueue[b.currentIndex];
+}
+function updateBossWordDOM(){
+  const b = G.boss;
+  const text = currentBossWord();
+  const matched = text.slice(0,b.typedLen);
+  const pending = text.slice(b.typedLen);
+  document.getElementById('boss-word').innerHTML =
+    `<span class="matched">${matched}</span><span class="pending">${pending}</span>`;
+}
+function updateBossHealthDOM(){
+  const b = G.boss;
+  document.getElementById('boss-health-fill').style.width = clamp((b.health/b.maxHealth)*100,0,100)+'%';
+}
+function handleBossKey(ch){
+  const b = G.boss;
+  const text = currentBossWord();
+  const expected = text[b.typedLen];
+  if (ch!==expected){
+    b.typedLen = 0;
+    registerKeystroke(false);
+    resetCombo();
+    updateBossWordDOM();
+    triggerShake('sm');
+    refreshHUD();
+    return;
+  }
+  b.typedLen++;
+  registerKeystroke(true);
+  sfx.keyHit();
+  updateBossWordDOM();
+  if (b.typedLen>=text.length){
+    dealBossDamage(text);
+  }
+  refreshHUD();
+}
+function dealBossDamage(text){
+  const b = G.boss;
+  const dmg = 10 + Math.floor(text.length*0.8);
+  b.health = Math.max(0, b.health - dmg);
+  b.currentIndex++;
+  b.typedLen = 0;
+  incrementCombo();
+  sfx.bossHit();
+  triggerShake('lg');
+  const wordEl = document.getElementById('boss-word');
+  const rect = wordEl.getBoundingClientRect();
+  const pfRect = playfieldEl.getBoundingClientRect();
+  spawnParticles(rect.left-pfRect.left+rect.width/2, rect.top-pfRect.top+rect.height/2, 16, 'var(--magenta)');
+  updateBossHealthDOM();
+  G.wordsTyped++;
+  G.score += dmg*3;
+  if (b.health<=0) bossVictory();
+  else updateBossWordDOM();
+}
+function bossVictory(){
+  G.bossActive = false;
+  G.bossIndex++;
+  G.nextBossScore = G.score + 400 + G.bossIndex*400;
+  document.getElementById('boss-sprite').classList.add('shatter');
+  sfx.bossDefeat();
+  triggerShake('lg');
+  Profile.lifetimeStats.totalBossesDefeated++;
+  const bonus = 200 + Math.floor(G.boss.timeRemainingMs/1000)*3;
+  awardXP(bonus);
+  queueToast('BOSS DEFEATED!', `+${bonus} XP bonus`);
+  setTimeout(()=>{
+    document.getElementById('boss-overlay').classList.remove('active');
+    G.boss = null;
+  }, 550);
+}
+function bossDefeatSoft(){
+  G.bossActive = false;
+  G.health = Math.max(0, G.health-20);
+  resetCombo();
+  triggerShake('lg');
+  document.getElementById('boss-overlay').classList.remove('active');
+  G.boss = null;
+  refreshHUD();
+  if (G.health<=0) endArcadeRunGameOver();
+}
+
+/* =========================================================
+   SECTION: GAME LOOP
+   ========================================================= */
+function loop(ts){
+  requestAnimationFrame(loop);
+  if (!G.lastFrameTime) G.lastFrameTime = ts;
+  const dt = Math.min((ts-G.lastFrameTime)/1000, 0.1);
+  G.lastFrameTime = ts;
+  if (G.screen!=='playing' || G.paused) return;
+  G.elapsedMs += dt*1000;
+
+  if (G.mode==='arcade'){
+    if (G.bossActive) updateBoss(dt);
+    else updateArcade(dt);
+  } else if (G.mode==='paragraph'){
+    updateParagraphRace(dt);
+  }
+  refreshHUD();
+}
+function updateArcade(dt){
+  const d = getDifficultyLevel();
+  G.spawnTimer -= dt*1000;
+  const maxConc = getMaxConcurrent(d);
+  if (G.spawnTimer<=0 && G.activeWords.length<maxConc){
+    spawnWord();
+    G.spawnTimer = getSpawnInterval(d);
+  }
+  const pfHeight = playfieldEl.clientHeight;
+  for (const w of [...G.activeWords]){
+    w.y += w.speed*dt;
+    updateWordDOM(w);
+    if (w.y >= pfHeight-30){
+      missWord(w);
+    }
+  }
+}
+function missWord(word){
+  removeWord(word);
+  G.missedWordsThisRun++;
+  if (G.missedWordsThisRun>=5) G.hadRoughPatch = true;
+  G.health = Math.max(0, G.health-10);
+  resetCombo();
+  triggerShake('sm');
+  sfx.miss();
+  refreshHUD();
+  if (G.health<=0) endArcadeRunGameOver();
+}
+function updateBoss(dt){
+  const b = G.boss;
+  if (!b) return;
+  b.timeRemainingMs -= dt*1000;
+  document.getElementById('boss-timer-fill').style.width = clamp((b.timeRemainingMs/b.timeLimitMs)*100,0,100)+'%';
+  if (b.timeRemainingMs<=0){
+    bossDefeatSoft();
+  }
+}
+function endArcadeRunGameOver(){
+  endRun();
+}
+
+/* =========================================================
+   SECTION: HUD / RENDER
+   ========================================================= */
+function refreshHUD(){
+  document.getElementById('hud-wpm').textContent = Math.round(currentWPM());
+  document.getElementById('hud-accuracy').textContent = Math.round(currentAccuracy())+'%';
+  document.getElementById('hud-combo-num').textContent = G.combo;
+  document.getElementById('hud-combo-fill').style.width = clamp(G.combo*4,0,100)+'%';
+  const prog = xpProgress(Profile.totalXP);
+  document.getElementById('hud-level').textContent = prog.level;
+  document.getElementById('hud-xp-fill').style.width = prog.pct+'%';
+  document.getElementById('hud-health-fill').style.width = clamp(G.health,0,100)+'%';
+  document.getElementById('hud-streak').textContent = '🔥 '+Profile.streak.currentStreak;
+  document.getElementById('hud-health-wrap').style.display = (G.mode==='arcade') ? 'flex' : 'none';
+}
+
+/* =========================================================
+   SECTION: SCREEN CONTROLLERS
+   ========================================================= */
+function showScreen(name){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('screen-'+name).classList.add('active');
+  G.screen = name;
+}
+function refreshMenuSummary(){
+  const prog = xpProgress(Profile.totalXP);
+  document.getElementById('menu-summary').innerHTML = `Level <b>${prog.level}</b> &middot; ${Profile.totalXP} XP &middot; 🔥 ${Profile.streak.currentStreak} day streak`;
+  document.getElementById('arcade-best').textContent =
+    `Best: ${Math.round(Profile.bestByMode.arcade.bestWPM)} WPM / ${Math.round(Profile.bestByMode.arcade.bestAccuracy)}%`;
+  document.getElementById('paragraph-best').textContent =
+    `Best: ${Math.round(Profile.bestByMode.paragraph.bestWPM)} WPM / ${Math.round(Profile.bestByMode.paragraph.bestAccuracy)}%`;
+}
+function goModeSelect(){ refreshDiffButtons(); showScreen('mode-select'); }
+function refreshDiffButtons(){
+  const cur = Profile.settings.difficulty || 'normal';
+  document.querySelectorAll('.diff-btn').forEach(btn=>{
+    btn.classList.toggle('active', btn.dataset.diff===cur);
+  });
+  const s = DIFFICULTY_SETTINGS[cur] || DIFFICULTY_SETTINGS.normal;
+  document.getElementById('diff-desc').textContent = s.label;
+}
+
+function startCountdown(mode){
+  G.mode = mode;
+  G.difficulty = Profile.settings.difficulty || 'normal';
+  showScreen('countdown');
+  let n = 3;
+  const el = document.getElementById('countdown-number');
+  el.textContent = n;
+  el.style.animation='none'; void el.offsetWidth; el.style.animation='countdown-pop .5s ease';
+  const iv = setInterval(()=>{
+    n--;
+    if (n>0){
+      el.textContent = n;
+      el.style.animation='none'; void el.offsetWidth; el.style.animation='countdown-pop .5s ease';
+    } else if (n===0){
+      el.textContent = 'GO!';
+      el.style.animation='none'; void el.offsetWidth; el.style.animation='countdown-pop .5s ease';
+    } else {
+      clearInterval(iv);
+      startRun(mode);
+    }
+  }, 700);
+}
+
+function resetGameState(){
+  G.elapsedMs=0; G.lastFrameTime=0; G.score=0; G.wordsTyped=0; G.charsTyped=0;
+  G.correctChars=0; G.incorrectChars=0; G.combo=0; G.maxCombo=0; G.health=100;
+  G.activeWords.forEach(w=>w.el.remove()); G.activeWords=[]; G.targetWordId=null;
+  G.spawnTimer=0; G.recentWords=[]; G.bossActive=false; G.boss=null; G.wavesSinceBoss=0;
+  G.wordsSinceBoss=0; G.nextBossScore=500; G.bossIndex=0; G.xpGainedThisRun=0;
+  G.missedWordsThisRun=0; G.hadRoughPatch=false; G.hadComeback=false;
+  document.getElementById('boss-overlay').classList.remove('active');
+}
+
+function startRun(mode){
+  resetGameState();
+  showScreen('playing');
+  document.getElementById('playfield').style.display = mode==='arcade' ? 'block' : 'none';
+  document.getElementById('paragraph-wrap').classList.toggle('active', mode==='paragraph');
+  updateDailyStreak();
+  refreshHUD();
+  if (mode==='paragraph') setupParagraph();
+}
+function setupParagraph(){
+  const pool = PASSAGE_BANK[G.difficulty] || PASSAGE_BANK.normal;
+  const text = pool[Math.floor(Math.random()*pool.length)];
+  const p = G.paragraph;
+  p.text = text; p.cursor = 0;
+  p.status = new Array(text.length).fill('pending');
+  const container = document.getElementById('paragraph-text');
+  container.innerHTML='';
+  p.spans = [];
+  for (const ch of text){
+    const span = document.createElement('span');
+    span.className='pending';
+    span.textContent = ch;
+    container.appendChild(span);
+    p.spans.push(span);
+  }
+  updateParagraphCaret();
+  G.race = { bots: BOT_CONFIG.map(b=>({...b, progressChars:0, finished:false,
+    currentWpm:b.wpm, targetWpm:b.wpm, jitterTimer:300+Math.random()*700})), finishOrder:[] };
+  updateRaceScene();
+}
+
+/* =========================================================
+   SECTION: RACE (AI BOTS)
+   ========================================================= */
+function initRaceLanes(){
+  const container = document.getElementById('race-lanes');
+  container.innerHTML='';
+  const racers = [...BOT_CONFIG, PLAYER_RACER];
+  for (const r of racers){
+    const lane = document.createElement('div');
+    lane.className = 'race-lane';
+    lane.innerHTML =
+      `<div class="race-car" id="car-${r.id}" style="--car-color:${r.color}">
+         <div class="car-body"></div>
+         <div class="car-wheel front"></div>
+         <div class="car-wheel rear"></div>
+       </div>
+       <div class="race-tag" id="tag-${r.id}" style="color:${r.color}">${r.name}</div>`;
+    container.appendChild(lane);
+  }
+}
+function updateParagraphRace(dt){
+  const text = G.paragraph.text;
+  if (!text) return;
+  for (const bot of G.race.bots){
+    if (bot.finished) continue;
+    // periodically pick a new random speed target so the bot feels alive
+    bot.jitterTimer -= dt*1000;
+    if (bot.jitterTimer<=0){
+      const variance = 0.7 + Math.random()*0.45; // small +/- wobble around base speed
+      bot.targetWpm = clamp(bot.wpm*variance, 4, 30); // 30 WPM is the hard speed ceiling for all bots
+      bot.jitterTimer = 700 + Math.random()*1300;
+    }
+    // smoothly drift current speed toward the target (no instant snaps)
+    bot.currentWpm += (bot.targetWpm-bot.currentWpm) * Math.min(dt*3,1);
+    const charsPerSec = (bot.currentWpm*5)/60;
+    bot.progressChars = Math.min(text.length, bot.progressChars + charsPerSec*dt);
+    if (bot.progressChars>=text.length){
+      bot.finished = true;
+      G.race.finishOrder.push(bot.id);
+      queueToast('RACE', `${bot.name} crosses the finish line!`);
+    }
+  }
+  updateRaceScene();
+}
+function positionCar(id, pct){
+  const leftPct = 2 + (clamp(pct,0,100)/100)*88;
+  const car = document.getElementById('car-'+id);
+  const tag = document.getElementById('tag-'+id);
+  if (car) car.style.left = leftPct+'%';
+  if (tag) tag.style.left = leftPct+'%';
+}
+function updateRaceScene(){
+  const len = G.paragraph.text.length || 1;
+  for (const bot of G.race.bots){
+    positionCar(bot.id, (bot.progressChars/len)*100);
+  }
+  positionCar('player', (G.paragraph.cursor/len)*100);
+}
+function completeParagraph(){
+  G.race.finishOrder.push('player');
+  endRun();
+}
+
+function togglePause(){
+  G.paused = !G.paused;
+  document.getElementById('pause-overlay').classList.toggle('active', G.paused);
+}
+
+function endRun(){
+  const wpm = currentWPM();
+  const accuracy = currentAccuracy();
+  const runResult = {
+    mode:G.mode, wpm, accuracy, score:G.score, maxCombo:G.maxCombo,
+    charsTyped:G.charsTyped, hadComeback:G.hadComeback
+  };
+  Profile.lifetimeStats.totalRunsPlayed++;
+  Profile.lifetimeStats.totalWordsTyped += G.wordsTyped;
+  Profile.lifetimeStats.totalCharsTyped += G.charsTyped;
+  Profile.lifetimeStats.totalCorrectChars += G.correctChars;
+  Profile.lifetimeStats.totalPlayTimeMs += G.elapsedMs;
+
+  let xpFromRun = 0;
+  if (G.mode==='paragraph'){
+    const accBonus = Math.round(accuracy/5);
+    xpFromRun = 10 + Math.floor(G.paragraph.text.length/20) + accBonus;
+    awardXP(xpFromRun);
+  }
+
+  const best = Profile.bestByMode[G.mode];
+  let isNewBest = false;
+  if (wpm>best.bestWPM){ best.bestWPM = wpm; isNewBest = true; }
+  if (accuracy>best.bestAccuracy){ best.bestAccuracy = accuracy; }
+
+  Profile.lastResults = { wpm, accuracy, score:G.score, xpEarned:G.xpGainedThisRun, date:new Date().toISOString() };
+
+  const newAchievements = checkAchievements(runResult);
+  saveProfile();
+
+  document.getElementById('res-wpm').textContent = Math.round(wpm);
+  document.getElementById('res-accuracy').textContent = Math.round(accuracy)+'%';
+  document.getElementById('res-score').textContent = G.mode==='arcade' ? G.score : '--';
+  document.getElementById('res-xp').textContent = G.xpGainedThisRun;
+  document.getElementById('new-best-badge').style.display = isNewBest ? 'block' : 'none';
+  const listEl = document.getElementById('new-achievements-list');
+  listEl.innerHTML='';
+  if (newAchievements.length){
+    listEl.innerHTML = '<div class="stat-line">New achievements:</div>' +
+      newAchievements.map(a=>`<div class="stat-line">${a.icon} <b>${a.name}</b> — ${a.desc}</div>`).join('');
+    newAchievements.forEach((a,i)=> setTimeout(()=>{ sfx.achievement(); queueToast('ACHIEVEMENT UNLOCKED', `${a.icon} <b>${a.name}</b>`); }, i*400));
+  }
+  document.getElementById('results-title').textContent = G.mode==='arcade' ? 'RUN COMPLETE' : 'PASSAGE COMPLETE';
+
+  const raceLineEl = document.getElementById('race-result-line');
+  const finishedPassage = G.mode==='paragraph' && G.paragraph.cursor>=G.paragraph.text.length;
+  if (finishedPassage){
+    const order = G.race.finishOrder;
+    const rank = order.indexOf('player')+1;
+    const total = BOT_CONFIG.length+1;
+    raceLineEl.innerHTML = rank===1
+      ? '🏆 You won the race against the AI bots!'
+      : `🏁 You finished #${rank} of ${total} in the race.`;
+    raceLineEl.style.display = 'block';
+  } else {
+    raceLineEl.style.display = 'none';
+  }
+
+  refreshMenuSummary();
+  showScreen('results');
+}
+
+/* =========================================================
+   SECTION: ACHIEVEMENTS SCREEN
+   ========================================================= */
+function renderAchievementsScreen(){
+  const grid = document.getElementById('achievements-grid');
+  grid.innerHTML='';
+  for (const a of ACHIEVEMENTS){
+    const unlocked = Profile.unlockedAchievements.includes(a.id);
+    const div = document.createElement('div');
+    div.className = 'badge '+(unlocked?'unlocked':'locked');
+    div.innerHTML = `<div class="icon">${unlocked?a.icon:'🔒'}</div><div class="name">${a.name}</div><div class="desc">${a.desc}</div>`;
+    grid.appendChild(div);
+  }
+}
+
+/* =========================================================
+   SECTION: BOOTSTRAP
+   ========================================================= */
+function wireUpUI(){
+  document.getElementById('btn-play').onclick = goModeSelect;
+  document.getElementById('btn-menu-achievements').onclick = ()=>{ renderAchievementsScreen(); showScreen('achievements'); };
+  document.getElementById('btn-back-menu1').onclick = ()=> showScreen('menu');
+  document.querySelectorAll('.diff-btn').forEach(btn=>{
+    btn.onclick = ()=>{
+      Profile.settings.difficulty = btn.dataset.diff;
+      saveProfile();
+      refreshDiffButtons();
+    };
+  });
+  document.getElementById('card-arcade').onclick = ()=> startCountdown('arcade');
+  document.getElementById('card-paragraph').onclick = ()=> startCountdown('paragraph');
+  document.getElementById('btn-resume').onclick = togglePause;
+  document.getElementById('btn-quit').onclick = ()=>{
+    G.paused=false;
+    document.getElementById('pause-overlay').classList.remove('active');
+    document.getElementById('boss-overlay').classList.remove('active');
+    endRun();
+  };
+  document.getElementById('btn-play-again').onclick = ()=> startCountdown(G.mode);
+  document.getElementById('btn-change-mode').onclick = goModeSelect;
+  document.getElementById('btn-results-menu').onclick = ()=>{ refreshMenuSummary(); showScreen('menu'); };
+  document.getElementById('btn-back-achievements').onclick = ()=> showScreen('menu');
+
+  const chkMute = document.getElementById('chk-mute');
+  const chkMutePause = document.getElementById('chk-mute-pause');
+  chkMute.checked = Profile.settings.muted;
+  chkMutePause.checked = Profile.settings.muted;
+  function setMute(v){
+    Profile.settings.muted = v; chkMute.checked=v; chkMutePause.checked=v; saveProfile();
+  }
+  chkMute.onchange = (e)=> setMute(e.target.checked);
+  chkMutePause.onchange = (e)=> setMute(e.target.checked);
+}
+
+document.addEventListener('DOMContentLoaded', ()=>{
+  playfieldEl = document.getElementById('playfield');
+  appEl = document.getElementById('app');
+  Profile = loadProfile();
+  wireUpUI();
+  initRaceLanes();
+  refreshMenuSummary();
+  showScreen('menu');
+  requestAnimationFrame(loop);
+});
+</script>
+</body>
+</html>
