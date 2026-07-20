@@ -6,6 +6,24 @@
       "runtimeExecutable": "python",
       "runtimeArgs": ["-m", "http.server", "5173"],
       "port": 5173
+    },
+    {
+      "name": "horde-arena-client",
+      "runtimeExecutable": "C:\\Program Files\\nodejs\\node.exe",
+      "runtimeArgs": ["game/node_modules/vite/bin/vite.js", "game/client"],
+      "port": 5174
+    },
+    {
+      "name": "horde-arena-server",
+      "runtimeExecutable": "C:\\Windows\\System32\\wsl.exe",
+      "runtimeArgs": ["-d", "Ubuntu", "--", "bash", "-c", "cd ~/horde-arena/server && npx tsx --watch src/index.ts"],
+      "port": 6420
+    },
+    {
+      "name": "survivor-2d",
+      "runtimeExecutable": "C:\\Program Files\\nodejs\\node.exe",
+      "runtimeArgs": ["survivor-2d/node_modules/vite/bin/vite.js", "survivor-2d"],
+      "port": 5175
     }
   ]
 }
