@@ -22,7 +22,7 @@
     {
       "name": "survivor-2d",
       "runtimeExecutable": "C:\\Program Files\\nodejs\\node.exe",
-      "runtimeArgs": ["survivor-2d/node_modules/vite/bin/vite.js", "survivor-2d"],
+      "runtimeArgs": ["survivor-2d/node_modules/vite/bin/vite.js", "survivor-2d/client"],
       "port": 5175
     }
   ]
